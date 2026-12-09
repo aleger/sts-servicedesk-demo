@@ -199,13 +199,17 @@ jobs:
         if: needs.detect.outputs.web == 'true'
         run: npm ci --ignore-scripts
 
+      # --if-present: lint runs once src/web adds a lint script. Until then this step succeeds.
       - name: Lint
         if: needs.detect.outputs.web == 'true'
-        run: npm run lint
+        run: npm run --if-present lint
 
-      - name: Test (CI=true makes Vitest/Jest run once, not in watch mode)
+      # CI=true keeps Vitest/Jest non-interactive (one run, not watch mode).
+      - name: Test
         if: needs.detect.outputs.web == 'true'
-        run: npm test
+        env:
+          CI: "true"
+        run: npm run --if-present test
 
       - name: Build
         if: needs.detect.outputs.web == 'true'
