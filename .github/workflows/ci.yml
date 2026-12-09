@@ -1,0 +1,200 @@
+name: CI
+
+# CI runs:
+#  * on every pull request (feature PRs target `dev`; dev -> main PRs promote to production), and
+#  * on every push to dev / main, but there it is invoked by deploy.yml (workflow_call) so that a
+#    push runs CI exactly once and deploy only starts after CI passes, on the SAME commit and ref.
+# No cloud credentials are used here: PRs from forks must be safe to run.
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+# Least privilege: the default GITHUB_TOKEN may only read the repo.
+permissions:
+  contents: read
+
+# A newer push to the same branch/PR cancels the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# >>> Adjust these to match the repo layout <<<
+env:
+  DOTNET_VERSION: 10.0.x
+  NODE_VERSION: 24
+  JAVA_VERSION: 21 # required by the SonarScanner for .NET
+  SOLUTION: StsServiceDesk.sln
+  WEB_DIR: src/web
+  DOCKERFILE: src/Api/Dockerfile
+  DOCKER_CONTEXT: . # repo root: the Dockerfile also builds src/web
+  APP_PORT: 8080 # port the API container listens on
+  DOCKER_SMOKE_TEST: "true" # run the built image and curl /health
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  dotnet:
+    name: .NET build, test, SonarQube Cloud
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out (full history for Sonar blame/new-code detection)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Decide whether SonarQube Cloud analysis can run
+        id: sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          # Secrets are not exposed to PRs from forks, so analysis is skipped there.
+          if [ -n "$SONAR_TOKEN" ] && [ -n "$SONAR_ORGANIZATION" ] && [ -n "$SONAR_PROJECT_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::SonarQube Cloud analysis skipped (SONAR_TOKEN / SONAR_ORGANIZATION / SONAR_PROJECT_KEY not available, e.g. fork PR)."
+          fi
+
+      - name: Set up Java (SonarScanner for .NET needs it)
+        if: steps.sonar.outputs.enabled == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Install SonarScanner for .NET
+        if: steps.sonar.outputs.enabled == 'true'
+        run: dotnet tool update --global dotnet-sonarscanner
+
+      # SonarSource's generic sonarqube-scan-action does NOT analyse .NET. .NET must use the
+      # begin -> build -> test -> end pattern so the scanner can hook MSBuild.
+      - name: Sonar begin
+        if: steps.sonar.outputs.enabled == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          dotnet sonarscanner begin \
+            /k:"$SONAR_PROJECT_KEY" \
+            /o:"$SONAR_ORGANIZATION" \
+            /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml" \
+            /d:sonar.coverage.exclusions="**/Migrations/**,**/Program.cs" \
+            /d:sonar.exclusions="**/node_modules/**,**/wwwroot/**,**/bin/**,**/obj/**"
+
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+
+      - name: Build
+        run: dotnet build "$SOLUTION" --configuration Release --no-restore --no-incremental
+
+      # Integration tests start SQL Server via Testcontainers. Docker is preinstalled on
+      # ubuntu-latest; the mssql image is amd64-only, which matches the runner.
+      - name: Test with coverage (OpenCover for Sonar)
+        run: |
+          dotnet test "$SOLUTION" \
+            --configuration Release --no-build \
+            --logger "trx;LogFileName=test-results.trx" \
+            --results-directory ./TestResults \
+            --collect:"XPlat Code Coverage" \
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      - name: Sonar end
+        if: steps.sonar.outputs.enabled == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+
+      - name: Upload test results and coverage
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dotnet-test-results
+          path: TestResults/
+          if-no-files-found: warn
+          retention-days: 7
+
+  web:
+    name: Web lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/web # must match env.WEB_DIR (the defaults context cannot read env)
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ env.WEB_DIR }}/package-lock.json
+
+      - name: Install (clean, lockfile-exact)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test (CI=true makes Vitest/Jest run once, not in watch mode)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  docker:
+    name: Docker image builds (no push)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build image (verifies Dockerfile incl. the web build; not pushed)
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ env.DOCKER_CONTEXT }}
+          file: ${{ env.DOCKERFILE }}
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: sts-api:ci
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test the image (/health must answer without a database)
+        if: env.DOCKER_SMOKE_TEST == 'true'
+        run: |
+          docker run -d --name api -p "${APP_PORT}:${APP_PORT}" \
+            -e ConnectionStrings__Default="Server=127.0.0.1,1433;Database=ci;User Id=ci;Password=ci;TrustServerCertificate=True" \
+            -e Jwt__SigningKey="ci-only-dummy-signing-key-not-a-secret-0123456789" \
+            sts-api:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS "http://localhost:${APP_PORT}/health"; then
+              echo
+              echo "Container is healthy."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Container never became healthy. Logs:"
+          docker logs api
+          exit 1
