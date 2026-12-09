@@ -9,14 +9,15 @@ if [ -f "$env_file" ]; then
   exit 0
 fi
 
-# SQL Server wants mixed case, a digit, and a symbol. Hex covers the rest.
-password="Aa1$(openssl rand -hex 18)!"
+# base64 includes upper case, lower case, digits, and symbols, which SQL Server requires.
+# Nothing in this file is a usable password; the value exists only in the gitignored .env.
+sql_sa=$(openssl rand -base64 18 | tr -d '\n')
 umask 077
-printf 'MSSQL_SA_PASSWORD=%s\n' "$password" > "$env_file"
+printf 'MSSQL_SA_PASSWORD=%s\n' "$sql_sa" > "$env_file"
 
 if command -v dotnet >/dev/null 2>&1; then
   dotnet user-secrets set "ConnectionStrings:Default" \
-    "Server=localhost,1433;Database=StsServiceDesk;User Id=sa;Password=${password};TrustServerCertificate=True;Encrypt=True" \
+    "Server=localhost,1433;Database=StsServiceDesk;User Id=sa;Password=${sql_sa};TrustServerCertificate=True;Encrypt=True" \
     --project "$root/src/Api" >/dev/null
 fi
 
