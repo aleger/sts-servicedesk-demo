@@ -1,12 +1,15 @@
-.PHONY: up down db test web
+.PHONY: up down db test web env
 
-up:
+env:
+	@./scripts/ensure-local-env.sh
+
+up: env
 	docker compose up --build
 
 down:
 	docker compose down -v
 
-db:
+db: env
 	docker compose up -d sql
 
 test:

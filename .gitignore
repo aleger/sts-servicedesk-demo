@@ -15,6 +15,6 @@ src/web/node_modules/
 src/web/dist/
 
 appsettings.*.local.json
-*.env
 .env
 .env.*
+!.env.example

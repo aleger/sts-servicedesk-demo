@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { money, type QuoteDetail, type QuoteLineKind, type Site } from "../types";
+import { useAsyncEffect } from "../useAsyncEffect";
 
 type DraftLine = { kind: QuoteLineKind; description: string; quantity: string; unitPrice: string };
 
@@ -17,11 +18,11 @@ export function QuoteEditorPage() {
   const [lines, setLines] = useState<DraftLine[]>([blank()]);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    api<Site[]>("/api/v1/sites", { token }).then((loaded) => {
-      setSites(loaded);
-      if (loaded[0]) setSiteId(loaded[0].id);
-    });
+  const loadError = useAsyncEffect(async (isCurrent) => {
+    const loaded = await api<Site[]>("/api/v1/sites", { token });
+    if (!isCurrent()) return;
+    setSites(loaded);
+    if (loaded[0]) setSiteId(loaded[0].id);
   }, [token]);
 
   const preview = lines.reduce((sum, line) => {
@@ -107,7 +108,7 @@ export function QuoteEditorPage() {
           <span className="grow" />
           <strong>Preview {money(preview)}</strong>
         </div>
-        {error && <div className="banner">{error}</div>}
+        {(loadError || error) && <div className="banner">{loadError || error}</div>}
         <button type="submit">Save draft</button>
       </form>
     </section>

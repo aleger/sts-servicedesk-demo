@@ -4,6 +4,17 @@ Presenter notes. The audience does not need this file. Have Rider open on `StsSe
 
 If the network dies, skip to **Fallback** at the bottom. Do not start a restore.
 
+## SonarQube on the foundation PR
+
+SonarQube caught agent-written issues on the foundation PR. Here's what it found and how they were fixed.
+
+- `docker-compose.yml` had the SQL password in the file. Compose now reads `MSSQL_SA_PASSWORD` from a gitignored `.env`. `.env.example` names the variable. `make up` creates `.env` with a generated local password when the file is missing, and stores the same password in user-secrets so Rider matches.
+- The image ran `npm ci` without `--ignore-scripts`, so a dependency could execute code during the build. The Dockerfile passes `--ignore-scripts`.
+- The final image ran as root. It now uses `USER $APP_UID`, the non-root user that ships with the ASP.NET image.
+- Several pages fired a request inside `useEffect` and ignored the rejection. `useAsyncEffect` runs that load and keeps the error for the banner.
+
+The pull request had no security hotspots. The password findings were issues.
+
 ## 0:00–0:03 — The loop, then start the small change
 
 Say the loop in one breath: spec in the repo, an agent implements it, a person reviews against the spec, CI and a human own the merge.

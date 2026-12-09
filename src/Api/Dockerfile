@@ -3,7 +3,8 @@
 FROM node:22-bookworm AS web
 WORKDIR /src/web
 COPY src/web/package.json src/web/package-lock.json ./
-RUN npm ci
+# Ignore lifecycle scripts so a dependency cannot run code during the image build.
+RUN npm ci --ignore-scripts
 COPY src/web/ ./
 RUN npm run build
 
@@ -28,4 +29,6 @@ ENV PORT=8080
 EXPOSE 8080
 COPY --from=build /app/publish ./
 COPY --from=web /src/web/dist ./wwwroot
+# The ASP.NET base image defines APP_UID. The process does not need root to listen on 8080.
+USER $APP_UID
 ENTRYPOINT ["dotnet", "Api.dll"]

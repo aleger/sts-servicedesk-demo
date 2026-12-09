@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import type { Equipment, Site, WorkOrderDetail, WorkOrderPriority } from "../types";
+import { useAsyncEffect } from "../useAsyncEffect";
 
 export function WorkOrderFormPage() {
   const { token } = useAuth();
@@ -16,19 +17,19 @@ export function WorkOrderFormPage() {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    api<Site[]>("/api/v1/sites", { token }).then((loaded) => {
-      setSites(loaded);
-      if (loaded[0]) setSiteId(loaded[0].id);
-    });
+  const sitesError = useAsyncEffect(async (isCurrent) => {
+    const loaded = await api<Site[]>("/api/v1/sites", { token });
+    if (!isCurrent()) return;
+    setSites(loaded);
+    if (loaded[0]) setSiteId(loaded[0].id);
   }, [token]);
 
-  useEffect(() => {
+  const equipmentError = useAsyncEffect(async (isCurrent) => {
     if (!siteId) return;
-    api<Equipment[]>(`/api/v1/sites/${siteId}/equipment`, { token }).then((loaded) => {
-      setEquipment(loaded);
-      setEquipmentId(loaded[0]?.id ?? "");
-    });
+    const loaded = await api<Equipment[]>(`/api/v1/sites/${siteId}/equipment`, { token });
+    if (!isCurrent()) return;
+    setEquipment(loaded);
+    setEquipmentId(loaded[0]?.id ?? "");
   }, [siteId, token]);
 
   async function submit(event: FormEvent) {
@@ -86,7 +87,9 @@ export function WorkOrderFormPage() {
           Notes
           <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
         </label>
-        {error && <div className="banner">{error}</div>}
+        {(sitesError || equipmentError || error) && (
+          <div className="banner">{sitesError || equipmentError || error}</div>
+        )}
         <button type="submit">Open work order</button>
       </form>
     </section>

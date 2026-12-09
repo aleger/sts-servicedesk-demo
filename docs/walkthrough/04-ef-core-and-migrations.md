@@ -29,7 +29,7 @@ dotnet tool restore
 dotnet ef migrations add InitialCreate --project src/Infrastructure --output-dir Persistence/Migrations
 ```
 
-`AppDbContextFactory` exists so the tool can build the model without booting the web app. Its connection string is a design-time placeholder. Runtime uses `ConnectionStrings__Default`.
+`AppDbContextFactory` exists so the tool can build the model without booting the web app. It reads `MSSQL_SA_PASSWORD` from the environment or from `.env`. It does not embed a password. Runtime uses `ConnectionStrings__Default`.
 
 The generated files are:
 

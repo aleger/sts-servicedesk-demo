@@ -37,7 +37,7 @@ From the repo root, with Docker running:
 make up
 ```
 
-That builds the image and starts SQL Server plus the app at <http://localhost:8080>. Development settings inside Compose apply migrations and seed fictional data on startup.
+The first run writes a gitignored `.env` with a generated SQL Server password and stores the same password in user-secrets for Rider. Compose reads `MSSQL_SA_PASSWORD` from that file. The app is at <http://localhost:8080>. Development settings inside Compose apply migrations and seed fictional data on startup.
 
 Stop and delete the database volume:
 
@@ -48,7 +48,7 @@ make down
 ## Day to day in Rider
 
 ```bash
-make db          # SQL Server only, localhost:1433
+make db          # SQL Server only, localhost:1433. Also writes .env and user-secrets.
 dotnet run --project src/Api
 ```
 

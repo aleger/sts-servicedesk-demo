@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { canCoordinate, label, when, type StaffMember, type WorkOrderDetail, type WorkOrderStatus } from "../types";
+import { useAsyncEffect } from "../useAsyncEffect";
 
 export function WorkOrderDetailPage() {
   const { id } = useParams();
@@ -21,13 +22,13 @@ export function WorkOrderDetailPage() {
 
   useEffect(load, [id, token]);
 
-  useEffect(() => {
+  const staffError = useAsyncEffect(async (isCurrent) => {
     if (!user || !canCoordinate(user.role)) return;
-    api<StaffMember[]>("/api/v1/staff", { token }).then((people) => {
-      const technicians = people.filter((person) => person.role === "Technician");
-      setStaff(technicians);
-      if (technicians[0]) setTechnicianId(technicians[0].id);
-    });
+    const people = await api<StaffMember[]>("/api/v1/staff", { token });
+    if (!isCurrent()) return;
+    const technicians = people.filter((person) => person.role === "Technician");
+    setStaff(technicians);
+    if (technicians[0]) setTechnicianId(technicians[0].id);
   }, [token, user]);
 
   async function transition(status: WorkOrderStatus) {
@@ -76,7 +77,7 @@ export function WorkOrderDetailPage() {
         Technician: {order.technicianName ?? "Unassigned"}
         {order.scheduledFor ? ` · Scheduled ${when(order.scheduledFor)}` : ""}
       </p>
-      {error && <div className="banner">{error}</div>}
+      {(staffError || error) && <div className="banner">{staffError || error}</div>}
       <div className="actions">
         {order.allowedTransitions.map((status) => (
           <button key={status} type="button" onClick={() => transition(status)}>

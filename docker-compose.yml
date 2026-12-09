@@ -4,7 +4,7 @@ services:
     platform: linux/amd64
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "Dev_Only_NotForProd_2026!"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env. Run make up.}
     ports:
       - "1433:1433"
     healthcheck:
@@ -27,7 +27,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       PORT: "8080"
-      ConnectionStrings__Default: "Server=sql,1433;Database=StsServiceDesk;User Id=sa;Password=Dev_Only_NotForProd_2026!;TrustServerCertificate=True;Encrypt=True"
+      ConnectionStrings__Default: "Server=sql,1433;Database=StsServiceDesk;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=True"
       Database__ApplyMigrationsOnStartup: "true"
       Database__SeedDemoData: "true"
       Jwt__SigningKey: "DEV-ONLY-NOT-A-SECRET-do-not-use-outside-local"
