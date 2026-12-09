@@ -1,3 +1,4 @@
+infra/config.env
 bin/
 obj/
 .vs/
