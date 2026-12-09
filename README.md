@@ -75,6 +75,7 @@ A technician sees assigned work orders only. A coordinator opens work orders and
 
 ```bash
 dotnet test StsServiceDesk.sln
+npm run lint --prefix src/web
 npm test --prefix src/web
 npm run build --prefix src/web
 ```
