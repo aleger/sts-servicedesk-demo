@@ -20,7 +20,7 @@ export function QuotesPage() {
     <section className="stack">
       <div className="row">
         <h1 className="grow">Quotes</h1>
-        <button type="button" onClick={() => navigate("/quotes/new")}>
+        <button type="button" onClick={() => void navigate("/quotes/new")}>
           New quote
         </button>
       </div>
@@ -38,7 +38,7 @@ export function QuotesPage() {
           </thead>
           <tbody>
             {page?.items.map((quote) => (
-              <tr key={quote.id} className="clickable" onClick={() => navigate(`/quotes/${quote.id}`)}>
+              <tr key={quote.id} className="clickable" onClick={() => void navigate(`/quotes/${quote.id}`)}>
                 <td>{quote.quoteNumber}</td>
                 <td>{quote.siteName}</td>
                 <td>

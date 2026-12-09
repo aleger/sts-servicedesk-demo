@@ -40,7 +40,7 @@ export function WorkOrderFormPage() {
         token,
         body: { siteId, equipmentId, title, priority, notes },
       });
-      navigate(`/work-orders/${created.id}`);
+      void navigate(`/work-orders/${created.id}`);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Could not open the work order.");
     }
@@ -49,7 +49,7 @@ export function WorkOrderFormPage() {
   return (
     <section className="panel stack">
       <h1>New work order</h1>
-      <form className="stack" onSubmit={submit}>
+      <form className="stack" onSubmit={(event) => void submit(event)}>
         <label>
           Site
           <select value={siteId} onChange={(event) => setSiteId(event.target.value)}>

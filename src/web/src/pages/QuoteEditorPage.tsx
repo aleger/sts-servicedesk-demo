@@ -53,7 +53,7 @@ export function QuoteEditorPage() {
           })),
         },
       });
-      navigate(`/quotes/${created.id}`);
+      void navigate(`/quotes/${created.id}`);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Could not save the quote.");
     }
@@ -63,7 +63,7 @@ export function QuoteEditorPage() {
     <section className="panel stack">
       <h1>New quote</h1>
       <p className="note">The preview is arithmetic in the browser. The saved total is computed by the API.</p>
-      <form className="stack" onSubmit={submit}>
+      <form className="stack" onSubmit={(event) => void submit(event)}>
         <label>
           Site
           <select value={siteId} onChange={(event) => setSiteId(event.target.value)}>
