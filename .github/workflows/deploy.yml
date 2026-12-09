@@ -30,7 +30,7 @@ env:
   PROD_ENVIRONMENT: production
   # Repo layout (the app team owns the Dockerfile)
   DOCKERFILE: src/Api/Dockerfile
-  DOCKER_CONTEXT: . # repo root (the Dockerfile also builds src/web)
+  BUILD_CONTEXT: . # repo root (the Dockerfile also builds src/web)
   APP_PORT: 8080
   # Database migrations run as a Cloud Run JOB that executes the SAME image as the service.
   #   Option A (default): the image has a migrate mode:           MIGRATE_COMMAND="" MIGRATE_ARGS="--migrate"
@@ -126,18 +126,25 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Check out the commit CI tested
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.SHA }}
 
+      - name: Require the application Dockerfile
+        run: |
+          if [ ! -f "$DOCKERFILE" ]; then
+            echo "::error::${DOCKERFILE} is missing. Deploying without the application image is an error."
+            exit 1
+          fi
+
       - name: Authenticate to Google Cloud (Workload Identity Federation, no keys)
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOYER_SA }}
 
       - name: Set up gcloud
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
 
       - name: Pre-flight (service exists, database is running)
         run: |
@@ -159,12 +166,12 @@ jobs:
         run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
 
       - name: Set up Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build and push the image (tagged with the commit SHA; used by BOTH the service and the migration job)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ${{ env.DOCKER_CONTEXT }}
+          context: ${{ env.BUILD_CONTEXT }}
           file: ${{ env.DOCKERFILE }}
           platforms: linux/amd64
           push: true

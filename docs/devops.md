@@ -183,7 +183,7 @@ If the proxy keeps the task alive until `--task-timeout` (10 min), switch to the
 
 ## 7. Repo-layout assumptions (the app repo must match)
 
-- `StsServiceDesk.sln` at the repo root (may include `src/Api`, `src/Application`, `src/Domain`, `src/Infrastructure`). CI builds/tests the `.sln`; no project lists are hard-coded.
+- `StsServiceDesk.sln` at the repo root (may include `src/Api`, `src/Application`, `src/Domain`, `src/Infrastructure`). CI builds/tests the `.sln`; no project lists are hard-coded. Until `StsServiceDesk.sln`, `src/web/package-lock.json`, or `src/Api/Dockerfile` exist, the matching CI job emits a notice and skips. A deploy still fails if the Dockerfile is missing.
 - Tests in `tests/Api.UnitTests` and `tests/Api.IntegrationTests` (xUnit; integration tests use Testcontainers SQL Server, amd64 image, needs Docker on `ubuntu-latest`, which GitHub provides). Coverage via the `coverlet.collector` package (referenced by the test projects).
 - Front end in `src/web` with `package.json` scripts `lint`, `test`, `build` (CI uses `npm ci` + `package-lock.json`; Node 24).
 - **Dockerfile at `src/Api/Dockerfile`, build context = repo root**, multi-stage, also builds `src/web`, listens on **8080**, `linux/amd64` (Cloud Run is amd64; on an Apple Silicon Mac use `docker buildx build --platform linux/amd64` for local parity; CI builds natively on amd64). It is owned by the app team and **not** part of this deliverable.
