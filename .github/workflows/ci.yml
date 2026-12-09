@@ -61,13 +61,13 @@ jobs:
             echo "web=${HAS_LOCKFILE}"
             echo "docker=${HAS_DOCKERFILE}"
           } >> "$GITHUB_OUTPUT"
-          if [ "$HAS_SOLUTION" != "true" ]; then
+          if [[ "$HAS_SOLUTION" != "true" ]]; then
             echo "::notice::.NET build, test, and SonarQube Cloud skipped: StsServiceDesk.sln is not in the repo yet (app code has not landed)."
           fi
-          if [ "$HAS_LOCKFILE" != "true" ]; then
+          if [[ "$HAS_LOCKFILE" != "true" ]]; then
             echo "::notice::Web lint, test, and build skipped: src/web/package-lock.json is not in the repo yet (app code has not landed)."
           fi
-          if [ "$HAS_DOCKERFILE" != "true" ]; then
+          if [[ "$HAS_DOCKERFILE" != "true" ]]; then
             echo "::notice::Docker image build skipped: src/Api/Dockerfile is not in the repo yet (app code has not landed)."
           fi
 
@@ -98,7 +98,7 @@ jobs:
           SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
         run: |
           # Secrets are not exposed to PRs from forks, so analysis is skipped there.
-          if [ -n "$SONAR_TOKEN" ] && [ -n "$SONAR_ORGANIZATION" ] && [ -n "$SONAR_PROJECT_KEY" ]; then
+          if [[ -n "$SONAR_TOKEN" && -n "$SONAR_ORGANIZATION" && -n "$SONAR_PROJECT_KEY" ]]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"

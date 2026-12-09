@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Shared helpers for infra/*.sh. Source it; do not execute it.
 # Compatible with macOS /bin/bash 3.2 and BSD userland (no GNU-only flags,
-# no mapfile / associative arrays / ${var,,}).
+# no mapfile / associative arrays / ${var,,}). Conditionals use [[ ]], which
+# bash 3.2 supports. This file is sourced, so the shebang is ignored and it
+# does not set shell options; callers run `set -euo pipefail` before sourcing.
 
 # --- logging -------------------------------------------------------------------
 info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -18,22 +20,22 @@ die() {
 # as code), so a bad file cannot run commands.
 load_config_file() {
   local file="$1" key value
-  [ -f "$file" ] || return 0
-  while IFS='=' read -r key value || [ -n "$key" ]; do
+  [[ -f "$file" ]] || return 0
+  while IFS='=' read -r key value || [[ -n "$key" ]]; do
     case "$key" in
       '' | '#'*) continue ;;
     esac
     case "$key" in
       *[!A-Za-z0-9_]*) die "Invalid key '$key' in $file" ;;
     esac
-    if [ -z "${!key:-}" ]; then
+    if [[ -z "${!key:-}" ]]; then
       export "$key=$value"
     fi
   done <"$file"
 }
 
 default_var() { # default_var NAME VALUE -> export NAME=VALUE unless already set/non-empty
-  if [ -z "${!1:-}" ]; then
+  if [[ -z "${!1:-}" ]]; then
     export "$1=$2"
   fi
 }
@@ -49,17 +51,17 @@ resolve_project() {
   require_cmd gcloud "install the Google Cloud CLI: https://cloud.google.com/sdk/docs/install"
   local account
   account="$(gcloud auth list --filter=status:ACTIVE --format='value(account)' 2>/dev/null | head -n 1 || true)"
-  [ -n "$account" ] || die "No active gcloud login. Run: gcloud auth login"
+  [[ -n "$account" ]] || die "No active gcloud login. Run: gcloud auth login"
   export GCLOUD_ACCOUNT="$account"
 
   local ref="${PROJECT_ID:-${PROJECT_NUMBER:-}}"
-  [ -n "$ref" ] || die "Set PROJECT_NUMBER (or PROJECT_ID) in the environment or infra/config.env."
+  [[ -n "$ref" ]] || die "Set PROJECT_NUMBER (or PROJECT_ID) in the environment or infra/config.env."
   local resolved_id resolved_number
   resolved_id="$(CLOUDSDK_CORE_PROJECT='' gcloud projects describe "$ref" --format='value(projectId)' 2>/dev/null || true)"
-  [ -n "$resolved_id" ] ||
+  [[ -n "$resolved_id" ]] ||
     die "Cannot read project '$ref'. Wrong number/ID, or your account ($account) lacks access."
   resolved_number="$(CLOUDSDK_CORE_PROJECT='' gcloud projects describe "$ref" --format='value(projectNumber)' 2>/dev/null || true)"
-  if [ -n "${PROJECT_NUMBER:-}" ] && [ "$PROJECT_NUMBER" != "$resolved_number" ]; then
+  if [[ -n "${PROJECT_NUMBER:-}" && "$PROJECT_NUMBER" != "$resolved_number" ]]; then
     die "PROJECT_ID '$ref' is project number $resolved_number, but PROJECT_NUMBER is $PROJECT_NUMBER. Fix your config."
   fi
   export PROJECT_ID="$resolved_id"
@@ -140,7 +142,7 @@ use_env() {
 export ENV_NAMES="dev prod"
 
 require_github_repo() {
-  [ -n "${GITHUB_REPO:-}" ] || die "GITHUB_REPO is not set (expected owner/name, e.g. aleger/sts-servicedesk-demo)."
+  [[ -n "${GITHUB_REPO:-}" ]] || die "GITHUB_REPO is not set (expected owner/name, e.g. aleger/sts-servicedesk-demo)."
   case "$GITHUB_REPO" in
     */*/* | */ | /* | *[!A-Za-z0-9_./-]*) die "GITHUB_REPO must look like owner/name (got '$GITHUB_REPO')." ;;
     */*) ;;
@@ -160,7 +162,7 @@ retry() {
   local tries="$1" delay="$2" n=1
   shift 2
   until "$@"; do
-    if [ "$n" -ge "$tries" ]; then
+    if [[ "$n" -ge "$tries" ]]; then
       return 1
     fi
     n=$((n + 1))
@@ -174,7 +176,7 @@ retry() {
 gen_password() {
   local rnd
   rnd="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-32)"
-  [ "${#rnd}" -eq 32 ] || die "Could not generate a random password (openssl failed?)"
+  [[ "${#rnd}" -eq 32 ]] || die "Could not generate a random password (openssl failed?)"
   printf 'Aa1%s' "$rnd"
 }
 
@@ -206,5 +208,5 @@ $2
 secret_has_version() {
   local v
   v="$(gcloud secrets versions list "$1" --filter='state=ENABLED' --limit=1 --format='value(name)' 2>/dev/null || true)"
-  [ -n "$v" ]
+  [[ -n "$v" ]]
 }

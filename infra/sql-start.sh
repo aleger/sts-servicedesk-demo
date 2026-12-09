@@ -11,7 +11,7 @@ check_gcloud_ready
 sql_instance_exists || die "Cloud SQL instance '$SQL_INSTANCE' not found. Run infra/bootstrap.sh first."
 
 policy="$(sql_activation_policy)"
-if [ "$policy" = "ALWAYS" ] && [ "$(sql_state)" = "RUNNABLE" ]; then
+if [[ "$policy" == "ALWAYS" && "$(sql_state)" == "RUNNABLE" ]]; then
   ok "$SQL_INSTANCE is already running"
 else
   info "Starting $SQL_INSTANCE (this takes about 1-3 minutes)"
@@ -20,9 +20,9 @@ fi
 
 # 'patch' waits for the operation, but double-check the instance really is serving.
 tries=0
-until [ "$(sql_state)" = "RUNNABLE" ] && [ "$(sql_activation_policy)" = "ALWAYS" ]; do
+until [[ "$(sql_state)" == "RUNNABLE" && "$(sql_activation_policy)" == "ALWAYS" ]]; do
   tries=$((tries + 1))
-  [ "$tries" -le 40 ] || die "Instance did not become RUNNABLE in time. Check the Cloud SQL console."
+  [[ "$tries" -le 40 ]] || die "Instance did not become RUNNABLE in time. Check the Cloud SQL console."
   sleep 15
 done
 ok "$SQL_INSTANCE is RUNNABLE (billing compute). Remember: ./infra/sql-stop.sh when you are done."

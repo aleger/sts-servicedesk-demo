@@ -22,13 +22,13 @@ set -euo pipefail
 require_cmd openssl "needed to generate secrets"
 load_config
 require_github_repo
-[ "$SKIP_BUDGET" = "true" ] || [ -n "${BILLING_ACCOUNT:-}" ] ||
+[[ "$SKIP_BUDGET" == "true" || -n "${BILLING_ACCOUNT:-}" ]] ||
   die "BILLING_ACCOUNT is not set (or set SKIP_BUDGET=true). List yours with: gcloud billing accounts list"
 
 TMP_FILES=""
 cleanup() {
   # shellcheck disable=SC2086
-  [ -z "$TMP_FILES" ] || rm -f $TMP_FILES
+  [[ -z "$TMP_FILES" ]] || rm -f $TMP_FILES
 }
 trap cleanup EXIT
 
@@ -39,10 +39,10 @@ check_gcloud_ready
 info "Billing"
 gcloud services enable cloudbilling.googleapis.com >/dev/null
 billing_enabled="$(gcloud billing projects describe "$PROJECT_ID" --format='value(billingEnabled)' 2>/dev/null || true)"
-if [ "$billing_enabled" = "True" ]; then
+if [[ "$billing_enabled" == "True" ]]; then
   ok "billing already linked"
 else
-  [ -n "${BILLING_ACCOUNT:-}" ] || die "Project has no billing account linked and BILLING_ACCOUNT is not set."
+  [[ -n "${BILLING_ACCOUNT:-}" ]] || die "Project has no billing account linked and BILLING_ACCOUNT is not set."
   gcloud billing projects link "$PROJECT_ID" --billing-account="$BILLING_ACCOUNT" >/dev/null
   ok "linked billing account $BILLING_ACCOUNT"
 fi
@@ -118,7 +118,7 @@ else
       --no-backup >/dev/null
   ok "instance created (zonal, no backups, fixed ${SQL_STORAGE_GB}GB SSD, public IP with NO authorized networks)"
 fi
-if [ "$(sql_activation_policy)" = "NEVER" ]; then
+if [[ "$(sql_activation_policy)" == "NEVER" ]]; then
   info "Instance is stopped; starting it so databases and users can be created"
   gcloud sql instances patch "$SQL_INSTANCE" --activation-policy=ALWAYS >/dev/null
 fi
@@ -143,7 +143,7 @@ esac
 #   dev branch  + GitHub environment dev
 #   main branch + GitHub environment production
 ATTR_CONDITION="assertion.repository == '$GITHUB_REPO' && ((assertion.ref == 'refs/heads/$DEV_BRANCH' && assertion.environment == '$DEV_GITHUB_ENVIRONMENT') || (assertion.ref == 'refs/heads/$PROD_BRANCH' && assertion.environment == '$PROD_GITHUB_ENVIRONMENT'))"
-if [ -n "${GITHUB_REPO_ID:-}" ]; then
+if [[ -n "${GITHUB_REPO_ID:-}" ]]; then
   ATTR_CONDITION="$ATTR_CONDITION && assertion.repository_id == '$GITHUB_REPO_ID'"
 fi
 ATTR_MAPPING="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner,attribute.ref=assertion.ref,attribute.environment=assertion.environment"
@@ -151,7 +151,7 @@ provider_state="$(gcloud iam workload-identity-pools providers describe "$WIF_PR
   --workload-identity-pool="$WIF_POOL" --location=global --format='value(state)' 2>/dev/null || true)"
 case "$provider_state" in
   ACTIVE | DELETED)
-    if [ "$provider_state" = "DELETED" ]; then
+    if [[ "$provider_state" == "DELETED" ]]; then
       gcloud iam workload-identity-pools providers undelete "$WIF_PROVIDER_ID" \
         --workload-identity-pool="$WIF_POOL" --location=global >/dev/null
     fi
@@ -213,7 +213,7 @@ bootstrap_env() {
   add_project_role "$E_RUNTIME_SA" roles/cloudsql.client
   # Deployer SA: read-only Cloud SQL metadata so the pipeline can fail fast if the DB is stopped.
   add_project_role "$E_DEPLOYER_SA" roles/cloudsql.viewer
-  if [ "$RUN_IAM_SCOPE" = "project" ]; then
+  if [[ "$RUN_IAM_SCOPE" == "project" ]]; then
     add_project_role "$E_DEPLOYER_SA" roles/run.developer
   fi
   # Deployer may act-as ITS OWN runtime SA only (resource-level, not project-wide).
@@ -244,11 +244,11 @@ bootstrap_env() {
   secret_has_version "$E_DB_SECRET" && secret_ok=true
   has_line "$(gcloud sql users list --instance="$SQL_INSTANCE" --format='value(name)')" "$E_DB_USER" && user_exists=true
 
-  if [ "$ROTATE_DB_PASSWORD" = "true" ] || [ "$secret_ok" = false ] || [ "$user_exists" = false ]; then
+  if [[ "$ROTATE_DB_PASSWORD" == "true" || "$secret_ok" == false || "$user_exists" == false ]]; then
     # Password lives only in this variable and in pipes. Never printed, never on argv
     # (printf is a shell builtin), never on disk.
     db_password="$(gen_password)"
-    if [ "$user_exists" = true ]; then
+    if [[ "$user_exists" == true ]]; then
       printf -- '--password: "%s"\n' "$db_password" |
         gcloud sql users set-password "$E_DB_USER" --instance="$SQL_INSTANCE" --flags-file=- >/dev/null
       ok "SQL login $E_DB_USER: password replaced"
@@ -270,7 +270,7 @@ bootstrap_env() {
     ok "SQL login and $E_DB_SECRET already exist; password untouched (ROTATE_DB_PASSWORD=true to rotate)"
   fi
 
-  if [ "$ROTATE_JWT_KEY" = "true" ] || ! secret_has_version "$E_JWT_SECRET"; then
+  if [[ "$ROTATE_JWT_KEY" == "true" ]] || ! secret_has_version "$E_JWT_SECRET"; then
     ensure_secret_container "$E_JWT_SECRET"
     # 64 random bytes, base64 on ONE line, streamed straight into Secret Manager. Never in a variable.
     openssl rand -base64 64 | tr -d '\n' |
@@ -315,14 +315,14 @@ bootstrap_env() {
       --image=us-docker.pkg.dev/cloudrun/container/hello >/dev/null
     ok "placeholder migration job $E_JOB created (never executed until CI replaces it)"
   fi
-  if [ "$RUN_IAM_SCOPE" = "resource" ]; then
+  if [[ "$RUN_IAM_SCOPE" == "resource" ]]; then
     retry 6 5 gcloud run services add-iam-policy-binding "$E_SERVICE" --region="$REGION" \
       --member="serviceAccount:$E_DEPLOYER_SA" --role=roles/run.developer >/dev/null
     retry 6 5 gcloud run jobs add-iam-policy-binding "$E_JOB" --region="$REGION" \
       --member="serviceAccount:$E_DEPLOYER_SA" --role=roles/run.developer >/dev/null
     ok "run.developer on service $E_SERVICE and job $E_JOB only -> $E_DEPLOYER_SA"
   fi
-  if [ "$PUBLIC_ACCESS" = "true" ]; then
+  if [[ "$PUBLIC_ACCESS" == "true" ]]; then
     if gcloud run services add-iam-policy-binding "$E_SERVICE" --region="$REGION" \
       --member=allUsers --role=roles/run.invoker >/dev/null 2>&1; then
       ok "service $E_SERVICE is public (PUBLIC_ACCESS=true)"
@@ -341,14 +341,14 @@ for env_name in $ENV_NAMES; do
 done
 
 # ------------------------------------------------------------------------------
-if [ "$SKIP_BUDGET" = "true" ]; then
+if [[ "$SKIP_BUDGET" == "true" ]]; then
   warn "SKIP_BUDGET=true: no budget created"
 else
   info "Budget alert (${BUDGET_AMOUNT} ${BUDGET_CURRENCY}/month; 50% / 90% / 100% + forecast)"
   BUDGET_NAME="$PROJECT_ID-monthly-budget"
   existing_budget="$(gcloud billing budgets list --billing-account="$BILLING_ACCOUNT" \
     --billing-project="$PROJECT_ID" --filter="displayName=$BUDGET_NAME" --format='value(name)' 2>/dev/null | head -n 1 || true)"
-  if [ -n "$existing_budget" ]; then
+  if [[ -n "$existing_budget" ]]; then
     gcloud billing budgets update "$existing_budget" --billing-project="$PROJECT_ID" \
       --billing-account="$BILLING_ACCOUNT" \
       --budget-amount="${BUDGET_AMOUNT}${BUDGET_CURRENCY}" >/dev/null

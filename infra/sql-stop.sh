@@ -11,7 +11,7 @@ load_config
 check_gcloud_ready
 sql_instance_exists || die "Cloud SQL instance '$SQL_INSTANCE' not found."
 
-if [ "$(sql_activation_policy)" = "NEVER" ]; then
+if [[ "$(sql_activation_policy)" == "NEVER" ]]; then
   ok "$SQL_INSTANCE is already stopped"
 else
   info "Stopping $SQL_INSTANCE"

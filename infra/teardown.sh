@@ -31,10 +31,10 @@ echo "  [shared] Workload Identity pool '$WIF_POOL' (and provider '$WIF_PROVIDER
 echo "  [shared] Budget '$PROJECT_ID-monthly-budget' (if BILLING_ACCOUNT is set)"
 echo
 
-if [ "${FORCE:-false}" != "true" ]; then
+if [[ "${FORCE:-false}" != "true" ]]; then
   printf "Type the project ID (%s) to confirm: " "$PROJECT_ID"
   read -r answer
-  [ "$answer" = "$PROJECT_ID" ] || die "Confirmation did not match. Nothing was deleted."
+  [[ "$answer" == "$PROJECT_ID" ]] || die "Confirmation did not match. Nothing was deleted."
 fi
 
 delete_if_exists() { # delete_if_exists LABEL DESCRIBE_CMD... -- DELETE_CMD...
@@ -42,9 +42,9 @@ delete_if_exists() { # delete_if_exists LABEL DESCRIBE_CMD... -- DELETE_CMD...
   shift
   local describe=() del=() seen_sep=false a
   for a in "$@"; do
-    if [ "$a" = "--" ] && [ "$seen_sep" = false ]; then
+    if [[ "$a" == "--" && "$seen_sep" == false ]]; then
       seen_sep=true
-    elif [ "$seen_sep" = true ]; then
+    elif [[ "$seen_sep" == true ]]; then
       del+=("$a")
     else
       describe+=("$a")
@@ -100,7 +100,7 @@ delete_if_exists "repo $AR_REPO" \
 
 info "Workload Identity Federation"
 pool_state="$(gcloud iam workload-identity-pools describe "$WIF_POOL" --location=global --format='value(state)' 2>/dev/null || true)"
-if [ "$pool_state" = "ACTIVE" ]; then
+if [[ "$pool_state" == "ACTIVE" ]]; then
   # Deleting the pool also deletes its providers (soft delete, 30-day undelete window).
   gcloud iam workload-identity-pools delete "$WIF_POOL" --location=global --quiet >/dev/null
   ok "pool $WIF_POOL deleted"
@@ -109,10 +109,10 @@ else
 fi
 
 info "Budget"
-if [ -n "${BILLING_ACCOUNT:-}" ]; then
+if [[ -n "${BILLING_ACCOUNT:-}" ]]; then
   budget="$(gcloud billing budgets list --billing-account="$BILLING_ACCOUNT" --billing-project="$PROJECT_ID" \
     --filter="displayName=$PROJECT_ID-monthly-budget" --format='value(name)' 2>/dev/null | head -n 1 || true)"
-  if [ -n "$budget" ]; then
+  if [[ -n "$budget" ]]; then
     gcloud billing budgets delete "$budget" --billing-account="$BILLING_ACCOUNT" --billing-project="$PROJECT_ID" >/dev/null
     ok "budget deleted"
   else

@@ -113,12 +113,12 @@ jobs:
           missing=0
           for v in GCP_PROJECT_ID GCP_REGION WIF_PROVIDER AR_REPOSITORY CLOUDSQL_INSTANCE \
                    CLOUD_RUN_SERVICE CLOUD_RUN_MIGRATE_JOB DB_SECRET_NAME JWT_SECRET_NAME RUNTIME_SA DEPLOYER_SA; do
-            if [ -z "${!v:-}" ]; then
+            if [[ -z "${!v:-}" ]]; then
               echo "::error::Variable $v is not set (repository-level or on the GitHub environment). infra/bootstrap.sh prints all of them."
               missing=1
             fi
           done
-          [ "$missing" -eq 0 ] || exit 1
+          [[ "$missing" -eq 0 ]] || exit 1
           {
             echo "IMAGE_BASE=${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPOSITORY}"
             echo "SQL_INSTANCE_NAME=${CLOUDSQL_INSTANCE##*:}"
@@ -132,7 +132,7 @@ jobs:
 
       - name: Require the application Dockerfile
         run: |
-          if [ ! -f "$DOCKERFILE" ]; then
+          if [[ ! -f "$DOCKERFILE" ]]; then
             echo "::error::${DOCKERFILE} is missing. Deploying without the application image is an error."
             exit 1
           fi
@@ -152,11 +152,11 @@ jobs:
             echo "::error::Cloud Run service $CLOUD_RUN_SERVICE not found (or no access). Run infra/bootstrap.sh first: it creates the service and the deployer's permissions on it."
             exit 1
           fi
-          if [ "$RUN_MIGRATIONS" = "true" ]; then
+          if [[ "$RUN_MIGRATIONS" == "true" ]]; then
             read -r policy state < <(gcloud sql instances describe "$SQL_INSTANCE_NAME" --project "$GCP_PROJECT_ID" \
               --format='value(settings.activationPolicy,state)')
             echo "Cloud SQL: activationPolicy=$policy state=$state"
-            if [ "$policy" != "ALWAYS" ] || [ "$state" != "RUNNABLE" ]; then
+            if [[ "$policy" != "ALWAYS" || "$state" != "RUNNABLE" ]]; then
               echo "::error::Cloud SQL instance $SQL_INSTANCE_NAME is not running. Run ./infra/sql-start.sh (or re-run with 'Run the migration job' unchecked for a code-only deploy)."
               exit 1
             fi
@@ -185,9 +185,9 @@ jobs:
         if: env.RUN_MIGRATIONS == 'true'
         run: |
           mig_cmd=()
-          if [ -n "$MIGRATE_COMMAND" ]; then mig_cmd=("--command=${MIGRATE_COMMAND}"); fi
+          if [[ -n "$MIGRATE_COMMAND" ]]; then mig_cmd=("--command=${MIGRATE_COMMAND}"); fi
           mig_args=()
-          if [ -n "$MIGRATE_ARGS" ]; then mig_args=("--args=${MIGRATE_ARGS}"); fi
+          if [[ -n "$MIGRATE_ARGS" ]]; then mig_args=("--args=${MIGRATE_ARGS}"); fi
 
           # Job-level flags first, then per-container flags (gcloud requires this order).
           gcloud run jobs deploy "$CLOUD_RUN_MIGRATE_JOB" \
@@ -228,7 +228,7 @@ jobs:
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json |
             jq -r '[.spec.template.spec.containers[].name | select(. != "app" and . != "proxy")] | join(",")')"
           extra=()
-          if [ -n "$stale" ]; then
+          if [[ -n "$stale" ]]; then
             echo "Removing stale containers: $stale"
             extra=(--remove-containers "$stale")
           fi
@@ -260,7 +260,7 @@ jobs:
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json > "$RUNNER_TEMP/service.json"
           candidate_url="$(jq -r --arg t "$TAG" '.status.traffic[] | select(.tag == $t) | .url' "$RUNNER_TEMP/service.json")"
           candidate_rev="$(jq -r --arg t "$TAG" '.status.traffic[] | select(.tag == $t) | .revisionName' "$RUNNER_TEMP/service.json")"
-          if [ -z "$candidate_url" ] || [ "$candidate_url" = "null" ] || [ -z "$candidate_rev" ] || [ "$candidate_rev" = "null" ]; then
+          if [[ -z "$candidate_url" || "$candidate_url" == "null" || -z "$candidate_rev" || "$candidate_rev" == "null" ]]; then
             echo "::error::Could not find the tagged candidate revision ($TAG) on the service."
             exit 1
           fi
@@ -274,7 +274,7 @@ jobs:
           smoke() { # smoke URL PATH
             for _ in $(seq 1 12); do
               code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1$2" || true)"
-              if [ "$code" = "200" ]; then
+              if [[ "$code" == "200" ]]; then
                 echo "OK   $1$2"
                 return 0
               fi
@@ -284,7 +284,7 @@ jobs:
             return 1
           }
           smoke "$CANDIDATE_URL" /health
-          if [ "$RUN_MIGRATIONS" = "true" ]; then
+          if [[ "$RUN_MIGRATIONS" == "true" ]]; then
             smoke "$CANDIDATE_URL" /health/ready
           fi
 
@@ -303,17 +303,17 @@ jobs:
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format='value(status.url)')"
           echo "url=$url" >> "$GITHUB_OUTPUT"
           paths="/health"
-          if [ "$RUN_MIGRATIONS" = "true" ]; then
+          if [[ "$RUN_MIGRATIONS" == "true" ]]; then
             paths="$paths /health/ready"
           fi
           for path in $paths; do
             ok=false
             for _ in $(seq 1 6); do
               code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url$path" || true)"
-              if [ "$code" = "200" ]; then ok=true; break; fi
+              if [[ "$code" == "200" ]]; then ok=true; break; fi
               sleep 5
             done
-            [ "$ok" = "true" ] || { echo "::error::$url$path did not return 200 (last: $code)"; exit 1; }
+            [[ "$ok" == "true" ]] || { echo "::error::$url$path did not return 200 (last: $code)"; exit 1; }
             echo "OK   $url$path"
           done
 
