@@ -191,9 +191,13 @@ jobs:
           cache: npm
           cache-dependency-path: ${{ env.WEB_DIR }}/package-lock.json
 
+      # --ignore-scripts blocks dependency lifecycle scripts (Sonar githubactions:S6505).
+      # Vite's esbuild (>=0.15) ships its platform binary via optionalDependencies and does
+      # not need its postinstall. If a future package truly needs a script, allow-list it
+      # with `npm rebuild <pkg>` after this step rather than dropping --ignore-scripts.
       - name: Install (clean, lockfile-exact)
         if: needs.detect.outputs.web == 'true'
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Lint
         if: needs.detect.outputs.web == 'true'
