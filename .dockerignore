@@ -1,0 +1,12 @@
+**/.git
+**/.vs
+**/.idea
+**/bin
+**/obj
+**/node_modules
+**/TestResults
+src/web/dist
+tests
+docs
+**/*.md
+!src/web/README.md

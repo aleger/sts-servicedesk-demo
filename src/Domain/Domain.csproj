@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>StsServiceDesk.Domain</RootNamespace>
+    <AssemblyName>StsServiceDesk.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>
