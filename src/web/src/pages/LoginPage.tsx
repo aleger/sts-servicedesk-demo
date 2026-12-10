@@ -66,7 +66,7 @@ export function LoginPage() {
             </button>
           ))}
         </div>
-        <form className="stack" onSubmit={submit}>
+        <form className="stack" onSubmit={(event) => void submit(event)}>
           <label>
             Email
             <input value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />

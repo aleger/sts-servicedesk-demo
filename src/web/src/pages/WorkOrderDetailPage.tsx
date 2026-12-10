@@ -80,7 +80,7 @@ export function WorkOrderDetailPage() {
       {(staffError || error) && <div className="banner">{staffError || error}</div>}
       <div className="actions">
         {order.allowedTransitions.map((status) => (
-          <button key={status} type="button" onClick={() => transition(status)}>
+          <button key={status} type="button" onClick={() => void transition(status)}>
             {verb(status)}
           </button>
         ))}

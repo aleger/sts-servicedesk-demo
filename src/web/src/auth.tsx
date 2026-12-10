@@ -4,6 +4,10 @@ import type { CurrentUser, LoginResult } from "./types";
 
 const storageKey = "sts-servicedesk-token";
 
+function storedToken(): string | null {
+  return sessionStorage.getItem(storageKey);
+}
+
 type AuthState = {
   user: CurrentUser | null;
   token: string | null;
@@ -15,14 +19,15 @@ type AuthState = {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => sessionStorage.getItem(storageKey));
+  const [token, setToken] = useState<string | null>(storedToken);
+  // No stored token means there is nothing to load, so the first paint can show sign-in.
+  // A stored token stays unready until /api/v1/me returns. Setting that in an effect
+  // would render "Loading…" and then immediately render again.
   const [user, setUser] = useState<CurrentUser | null>(null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(() => storedToken() === null);
 
   useEffect(() => {
     if (!token) {
-      setUser(null);
-      setReady(true);
       return;
     }
 
@@ -49,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthState>(
     () => ({
-      user,
+      user: token ? user : null,
       token,
       ready,
       async signIn(email, password) {

@@ -25,7 +25,7 @@ export function WorkOrdersPage() {
       <div className="row">
         <h1 className="grow">Work orders</h1>
         {user && canCoordinate(user.role) && (
-          <button type="button" onClick={() => navigate("/work-orders/new")}>
+          <button type="button" onClick={() => void navigate("/work-orders/new")}>
             New work order
           </button>
         )}
@@ -56,7 +56,7 @@ export function WorkOrdersPage() {
           </thead>
           <tbody>
             {page?.items.map((item) => (
-              <tr key={item.id} className="clickable" onClick={() => navigate(`/work-orders/${item.id}`)}>
+              <tr key={item.id} className="clickable" onClick={() => void navigate(`/work-orders/${item.id}`)}>
                 <td>{item.title}</td>
                 <td>
                   {item.siteName}
